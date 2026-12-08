@@ -5,7 +5,14 @@ using UnityEngine.InputSystem;
 public class SwanController : MonoBehaviour
 {
 
-    public enum State { Ready, Flying, Landed, Crashed } //makes it easier to work with the character if its a enum state since the game is almost like a animation. 
+    public enum State { Running, Flying, Landed, Crashed } //makes it easier to work with the character if its a enum state since the game is almost like a animation. 
+
+    [Header("Running")]
+    [SerializeField] float runSpeed = 6f;
+    [SerializeField] bool autoLaunch = false;
+    [SerializeField] float runTimeBeforeLaunch = 2f;
+
+    float runTimer;
 
     [Header("Launch")]
     [SerializeField] float forwardSpeed = 6f;
@@ -18,7 +25,7 @@ public class SwanController : MonoBehaviour
     [SerializeField] float boostDecay = 4f;         // how fast the boost fades (units/sec)
 
     [SerializeField] Transform visual;
-    public State CurrentState { get; private set; } = State.Ready; //set the state
+    public State CurrentState { get; private set; } = State.Running; //set the state
 
     Rigidbody2D rb; //rigidbody is the rigidybody, duh
     float currentForwardSpeed;
@@ -26,7 +33,7 @@ public class SwanController : MonoBehaviour
     void Awake() //beore loading
     {
         rb = GetComponent<Rigidbody2D>();
-        rb.gravityScale = 0f;
+        rb.gravityScale = gravityScale;
     }
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -37,9 +44,15 @@ public class SwanController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (CurrentState == State.Ready && LaunchPressed())
+        if (CurrentState == State.Running)
         {
-            launch(); //does the launch if launch was pressed and if the currentstate is ready
+            if (CurrentState == State.Running)
+            {
+                runTimer += Time.deltaTime;
+
+                if (autoLaunch && runTimer >= runTimeBeforeLaunch)
+                    launch();
+            }
         }
 
         if (CurrentState == State.Flying && visual != null)
@@ -54,16 +67,23 @@ public class SwanController : MonoBehaviour
         return (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame); //was left click pressed basically? 
     }
 
-    void launch()
+    public void launch()
     {
-        CurrentState = State.Flying;
-        rb.gravityScale = 2f;
-        rb.linearVelocity = new Vector2(forwardSpeed, launchUpSpeed);
+        if (CurrentState != State.Running) return;
+
         currentForwardSpeed = forwardSpeed;
+        CurrentState = State.Flying;
+        rb.linearVelocity = new Vector2(forwardSpeed, launchUpSpeed);
     }
 
     void FixedUpdate()
     {
+        if (CurrentState == State.Running)
+        {
+            rb.linearVelocity = new Vector2(runSpeed, rb.linearVelocity.y);
+            return;
+        }
+
         if (CurrentState != State.Flying) return; //if the swan isnt flying dont add fly force
 
         currentForwardSpeed = Mathf.MoveTowards(currentForwardSpeed, forwardSpeed, boostDecay * Time.fixedDeltaTime);
