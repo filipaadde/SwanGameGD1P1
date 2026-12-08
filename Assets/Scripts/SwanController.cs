@@ -10,10 +10,18 @@ public class SwanController : MonoBehaviour
     [Header("Launch")]
     [SerializeField] float forwardSpeed = 6f;
     [SerializeField] float launchUpSpeed = 10f;
+    [SerializeField] float gravityScale = 2f;
 
+    [Header("Flap")]
+    [SerializeField] float flapUpSpeed = 10f;       // vertical speed a flap sets
+    [SerializeField] float flapForwardBoost = 2f;   // extra forward speed a flap adds
+    [SerializeField] float boostDecay = 4f;         // how fast the boost fades (units/sec)
+
+    [SerializeField] Transform visual;
     public State CurrentState { get; private set; } = State.Ready; //set the state
 
     Rigidbody2D rb; //rigidbody is the rigidybody, duh
+    float currentForwardSpeed;
 
     void Awake() //beore loading
     {
@@ -33,6 +41,12 @@ public class SwanController : MonoBehaviour
         {
             launch(); //does the launch if launch was pressed and if the currentstate is ready
         }
+
+        if (CurrentState == State.Flying && visual != null)
+        {
+            float angle = Mathf.Atan2(rb.linearVelocity.y, currentForwardSpeed) * Mathf.Rad2Deg;
+            visual.localRotation = Quaternion.Euler(0, 0, angle);
+        }
     }
 
     bool LaunchPressed()
@@ -45,21 +59,24 @@ public class SwanController : MonoBehaviour
         CurrentState = State.Flying;
         rb.gravityScale = 2f;
         rb.linearVelocity = new Vector2(forwardSpeed, launchUpSpeed);
+        currentForwardSpeed = forwardSpeed;
     }
 
     void FixedUpdate()
     {
         if (CurrentState != State.Flying) return; //if the swan isnt flying dont add fly force
 
-        rb.linearVelocity = new Vector2(forwardSpeed, rb.linearVelocity.y); //if it is add fly force
+        currentForwardSpeed = Mathf.MoveTowards(currentForwardSpeed, forwardSpeed, boostDecay * Time.fixedDeltaTime);
+
+        rb.linearVelocity = new Vector2(currentForwardSpeed, rb.linearVelocity.y);
     }
 
-    public void Flap(float strength)
+    public void Flap()
     {
-        if (CurrentState == State.Flying)
-        {
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, strength);
-        }
+        if (CurrentState != State.Flying) return;
+
+        currentForwardSpeed = forwardSpeed + flapForwardBoost;
+        rb.linearVelocity = new Vector2(currentForwardSpeed, flapUpSpeed);
     }
 
     void OnCollisionEnter2D(Collision2D col)
